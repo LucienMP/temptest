@@ -15,15 +15,25 @@ let deviceInfoServiceUudi = NUS_SERVICE_UUID;
 function onConnected() {
     document.querySelector('#progressbar').classList.add('hidden');
     document.querySelector('.connect-button').removeAttribute("disabled");
-    console.log("BLE connected");
+    displayOutput("BLE connected");
     dialog.close();    
 }
 
 function onDisconnected() {
-    console.log("BLE disconnected");
+    displayOutput("BLE disconnected");
     // document.querySelector('.connect-button').classList.remove('hidden');
     // document.querySelector('form').classList.remove('hidden');
 }
+
+function displayOutput(value) {
+    // Log it
+    console.log(value);
+
+    // Display it
+    const outputElement = document.getElementById('outputText');
+    outputElement.textContent += value + '\n';
+}
+
 
 function connect() {
 
@@ -37,7 +47,7 @@ function connect() {
     .map(s => s.startsWith('0x') ? parseInt(s) : s)
     .map(s => s.trim().toLowerCase());
     
-    console.log('Requesting Bluetooth Device with services: ' + optionalServices);
+    displayOutput('Requesting Bluetooth Device with services: ' + optionalServices);
 
 //    .filter(s => s && BluetoothUUID.getService);
 
@@ -47,27 +57,27 @@ function connect() {
         optionalServices: optionalServices
     })
     .then(device => {
-        console.log('> Found ' + device.name);
-        console.log('Connecting to GATT Server...');
+        displayOutput('> Found ' + device.name);
+        displayOutput('Connecting to GATT Server...');
         device.addEventListener('gattserverdisconnected', onDisconnected)
         return device.gatt.connect();
     })
     .then(server => {
         theServer = server;
-        console.log('Gatt connected');
+        displayOutput('Gatt connected');
         onConnected();
 
-        console.log('Getting Services...');
+        displayOutput('Getting Services...');
         return server.getPrimaryServices();
     })
     .then(services => {
-        console.log('Getting Characteristics...');
+        displayOutput('Getting Characteristics...');
         let queue = Promise.resolve();
         services.forEach(service => {
           queue = queue.then(_ => service.getCharacteristics().then(characteristics => {
-            console.log('> Service: ' + service.uuid);
+            displayOutput('> Service: ' + service.uuid);
             characteristics.forEach(characteristic => {
-                console.log('>> Characteristic: ' + characteristic.uuid + ' ' +
+                displayOutput('>> Characteristic: ' + characteristic.uuid + ' ' +
                   getSupportedProperties(characteristic));
             });
           }));
@@ -75,13 +85,13 @@ function connect() {
 
         // Start listening to notifications from NUS TX Characteristic
         services[0].getCharacteristic(NUS_TX_CHARACTERISTIC).then(characteristic => {
-            console.log('Setting up NUS TX notifications');
+            displayOutput('Setting up NUS TX notifications');
 
             characteristic.startNotifications().then(_ => {
-                console.log('Notifications started');
+                displayOutput('Notifications started');
                 characteristic.addEventListener('characteristicvaluechanged', event => {
                     const value = new TextDecoder().decode(event.target.value);
-                    console.log('Received: ' + value);
+                    displayOutput('Received: ' + value);
                 });
             });
         });
@@ -90,12 +100,12 @@ function connect() {
         services[0].getCharacteristic(NUS_RX_CHARACTERISTIC).then(characteristic => {
             // Now you can use this characteristic to send data to the ESP32
             // For example, you can create a function to send data
-            console.log('Setting up NUS RX characteristic');
+            displayOutput('Setting up NUS RX characteristic');
 
             window.sendToESP32 = function(text) {
                 const data = new TextEncoder().encode(text);
                 characteristic.writeValue(data).then(_ => {
-                    console.log('Sent: ' + text);
+                    displayOutput('Sent: ' + text);
                 });
             };
         });
@@ -103,7 +113,7 @@ function connect() {
         return queue;
     })
     .catch(error => {
-        console.log('Argh! ' + error);
+        displayOutput('Argh! ' + error);
         document.querySelector('#progressbar').classList.add('hidden');
         document.querySelector('.connect-button').removeAttribute("disabled");
         var notification = document.querySelector('.mdl-js-snackbar');
@@ -149,12 +159,12 @@ async function _connectNUS() {
   await txCharacteristic.startNotifications();
   txCharacteristic.addEventListener('characteristicvaluechanged', event => {
     const value = new TextDecoder().decode(event.target.value);
-    console.log('Received:', value);
+    displayOutput('Received:', value);
   });
 
   // RX: Write to ESP32
   rxCharacteristic = await service.getCharacteristic(NUS_RX_CHARACTERISTIC);
-  console.log('Connected to NUS!');
+  displayOutput('Connected to NUS!');
 }
 
 function _sendToESP32(text) {
